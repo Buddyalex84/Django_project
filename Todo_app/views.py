@@ -182,3 +182,50 @@ def update_task(request):
         "message": "Task updated successfully",
         "updated_task": tasks[task_index]
     }, status=200)
+
+@csrf_exempt
+def delete_task(request):
+    if request.method != 'DELETE':
+        return JsonResponse({"error": "Only DELETE method allowed"}, status=405)
+
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except Exception as e:
+        return JsonResponse({"error": f"Invalid JSON: {e}"}, status=400)
+
+    user_id = data.get("user_id")
+    task_index = data.get("task_index")
+
+    if user_id is None or task_index is None:
+        return JsonResponse({"error": "Missing user_id or task_index"}, status=400)
+
+    base_dir = "/Users/anshverma/vscode/Django/Todo_list/Todo_app/users"
+    user_folder = os.path.join(base_dir, str(user_id))
+    task_file = os.path.join(user_folder, "tasks.json")
+
+    if not os.path.exists(task_file):
+        return JsonResponse({"error": "Task file not found for this user"}, status=404)
+
+    try:
+        with open(task_file, 'r') as f:
+            data_file = json.load(f)
+    except Exception as e:
+        return JsonResponse({"error": f"Error reading file: {e}"}, status=500)
+
+    task = data_file.get("task", [])
+    if not (0 <= task_index < len(task)):
+        return JsonResponse({"error": "Invalid task_index"}, status=400)
+
+    # Delete the task
+    deleted_task = task.pop(task_index)
+
+    try:
+        with open(task_file, 'w') as f:
+            json.dump({"task": task}, f, indent=4)
+    except Exception as e:
+        return JsonResponse({"error": f"Failed to save file: {e}"}, status=500)
+
+    return JsonResponse({
+        "message": "Task deleted successfully",
+        "deleted_task": deleted_task
+    }, status=200)
